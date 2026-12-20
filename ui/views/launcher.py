@@ -795,92 +795,66 @@ class LauncherWindow(QDialog):
 
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(24, 24, 24, 24)
-        root.setSpacing(16)
+        root.setContentsMargins(20, 14, 20, 14)
+        root.setSpacing(10)
 
-        header = QHBoxLayout()
-        title_box = QHBoxLayout()
-        title_box.setSpacing(8)
+        # ── COMPACT TOP BAR (Legion Studio style) ──────────────────────────
+        top = QHBoxLayout()
+        top.setSpacing(8)
+
+        brand = QVBoxLayout()
+        brand.setSpacing(1)
         self._title_label = QLabel("CapCap V9")
-        title = self._title_label
-        title.setStyleSheet("font-size: 26px; font-weight: 800; color: #ffffff;")
-        title_box.addWidget(title)
-        title_box.addStretch()
-        self._subtitle_label = QLabel("Video Translation & Voiceover Studio")
-        subtitle = self._subtitle_label
-        subtitle.setStyleSheet("font-size: 12px; color: #6ee7d6;")
-
-        header_text = QVBoxLayout()
-        header_text.addLayout(title_box)
-        header_text.addWidget(subtitle)
+        self._title_label.setStyleSheet("font-size: 20px; font-weight: 800; color: #ffffff;")
+        self._subtitle_label = QLabel(t("Video Translation & Voiceover Studio"))
+        self._subtitle_label.setStyleSheet("font-size: 10px; color: #4ecdc4; font-weight: 600;")
+        brand.addWidget(self._title_label)
+        brand.addWidget(self._subtitle_label)
+        top.addLayout(brand)
+        top.addSpacing(12)
 
         has_gpu, gpu_name, cuda_ready = self._detect_gpu_with_cuda()
         gpu_usable = has_gpu and cuda_ready
         self.selected_device = "cuda" if gpu_usable else "cpu"
         LauncherWindow._gpu_name = gpu_name if has_gpu else ""
-
         self._gpu_label = QLabel()
-        header_text.addWidget(self._gpu_label)
         self._update_gpu_label(has_gpu, gpu_name, cuda_ready)
+        top.addWidget(self._gpu_label)
+        top.addStretch()
 
-        self._gpu_diagnostic_label = QLabel(self)
-        self._gpu_diagnostic_label.setWordWrap(True)
-        self._gpu_diagnostic_label.setStyleSheet("font-size: 11px; color: #ffa500;")
-        header_text.addWidget(self._gpu_diagnostic_label)
-        self._update_gpu_diagnostic_label()
-
-        self._missing_label = QLabel("", self)
-        self._missing_label.setWordWrap(True)
-        self._missing_label.setStyleSheet(
-            "font-size: 11px; color: #ff6b6b; padding: 4px 8px;"
-            " background-color: #3b1a1a; border: 1px solid #ff6b6b55; border-radius: 6px;"
-        )
-        self._missing_label.hide()
-        header_text.addWidget(self._missing_label)
-
-        language_row = QHBoxLayout()
-        self._language_label = QLabel("Language")
-        self._language_label.setStyleSheet("color: #8ad7ff; font-size: 12px; font-weight: 700;")
+        # Language selector
+        self._language_label = QLabel(t("Language"))
+        self._language_label.setStyleSheet("color: #6a8aaa; font-size: 11px; font-weight: 600;")
         self.language_combo = QComboBox()
         self.language_combo.setObjectName("languageSelector")
-        self.language_combo.setMinimumWidth(125)
+        self.language_combo.setFixedHeight(32)
+        self.language_combo.setMinimumWidth(110)
         for label, code in language_items():
             self.language_combo.addItem(label, code)
-        self.language_combo.setCurrentIndex(
-            max(0, self.language_combo.findData(get_language()))
-        )
+        self.language_combo.setCurrentIndex(max(0, self.language_combo.findData(get_language())))
         self.language_combo.currentIndexChanged.connect(self._on_language_changed)
-        language_row.addWidget(self._language_label)
-        language_row.addWidget(self.language_combo)
-        language_row.addStretch()
-        header_text.addLayout(language_row)
+        top.addWidget(self._language_label)
+        top.addWidget(self.language_combo)
+        top.addSpacing(6)
 
-        device_row = QHBoxLayout()
-        device_row.setSpacing(0)
+        # CPU / GPU toggle
+        _dev_style = (
+            "QPushButton { color: #6a8aaa; border: 1px solid #1e3045; padding: 4px 10px;"
+            " font-size: 11px; font-weight: 600; border-radius: 0; background: transparent; }"
+            "QPushButton:checked { background: #1a3a5c; color: #8ad7ff; border-color: #4ecdc4; }"
+            "QPushButton:disabled { color: #334455; border-color: #1e3045; }"
+        )
         self.cpu_btn = QPushButton("CPU")
         self.cpu_btn.setCheckable(True)
         self.cpu_btn.setChecked(not gpu_usable)
-        self.cpu_btn.setEnabled(True)
-        self.gpu_btn = QPushButton("GPU (Recommended)" if gpu_usable else "GPU (N/A)")
+        self.cpu_btn.setFixedHeight(32)
+        self.cpu_btn.setStyleSheet(_dev_style + "QPushButton { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }")
+        self.gpu_btn = QPushButton(t("GPU (Recommended)") if gpu_usable else t("GPU (N/A)"))
         self.gpu_btn.setCheckable(True)
         self.gpu_btn.setChecked(gpu_usable)
         self.gpu_btn.setEnabled(gpu_usable)
-
-        btn_style = """
-            QPushButton {
-                color: #8ea3bb; border: 1px solid #2f4868; padding: 3px 10px;
-                font-size: 11px; font-weight: 600; border-radius: 0;
-                background-color: transparent;
-            }
-            QPushButton:checked {
-                background-color: #1a3a5c; color: #8ad7ff; border-color: #4ecdc4;
-            }
-            QPushButton:disabled {
-                color: #445566; border-color: #1e3045;
-            }
-        """
-        self.cpu_btn.setStyleSheet(btn_style + "QPushButton { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }")
-        self.gpu_btn.setStyleSheet(btn_style + "QPushButton { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }")
+        self.gpu_btn.setFixedHeight(32)
+        self.gpu_btn.setStyleSheet(_dev_style + "QPushButton { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }")
 
         def _select_cpu(checked):
             if checked:
@@ -900,167 +874,132 @@ class LauncherWindow(QDialog):
 
         self.cpu_btn.clicked.connect(_select_cpu)
         self.gpu_btn.clicked.connect(_select_gpu)
+        top.addWidget(self.cpu_btn)
+        top.addWidget(self.gpu_btn)
+        top.addSpacing(10)
 
-        device_row.addWidget(self.cpu_btn)
-        device_row.addWidget(self.gpu_btn)
-        device_row.addStretch()
-        header_text.addLayout(device_row)
-        header.addLayout(header_text, 1)
-
-        action_rows = QVBoxLayout()
-        action_rows.setSpacing(6)
-        action_row_one = QHBoxLayout()
-        action_row_one.setSpacing(6)
-        action_row_two = QHBoxLayout()
-        action_row_two.setSpacing(6)
-        utility_row = QHBoxLayout()
-        utility_row.setSpacing(6)
-
-        self.new_btn = QPushButton("+ New Project")
-        self.new_btn.setMinimumHeight(44)
-        self.new_btn.setMinimumWidth(150)
-        self.new_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #4ecdc4;
-                color: #0a101e;
-                font-weight: 700;
-                font-size: 14px;
-                border-radius: 8px;
-                border: none;
-            }
-            QPushButton:hover {
-                background-color: #6ee7d6;
-            }
-        """)
+        # + New Project
+        self.new_btn = QPushButton(t("+ New Project"))
+        self.new_btn.setFixedHeight(36)
+        self.new_btn.setMinimumWidth(130)
+        self.new_btn.setStyleSheet(
+            "QPushButton { background: #4ecdc4; color: #0a101e; font-weight: 700; font-size: 13px;"
+            " border-radius: 8px; border: none; }"
+            "QPushButton:hover { background: #6ee7d6; }"
+            "QPushButton:disabled { background: #1a3a3a; color: #2a5a5a; }"
+        )
         self.new_btn.clicked.connect(self._on_new_project)
-        action_row_one.addWidget(self.new_btn)
+        top.addWidget(self.new_btn)
 
-        self.import_project_btn = QPushButton(t("Import Project"))
-        self.import_project_btn.setMinimumHeight(44)
-        self.import_project_btn.setMinimumWidth(150)
-        self.import_project_btn.setStyleSheet("""
-            QPushButton { background-color: #22344d; color: #8ad7ff; font-weight: 600;
-                font-size: 13px; border-radius: 8px; border: 1px solid #34506f; }
-            QPushButton:hover { background-color: #29405d; }
-        """)
+        # Import (dropdown)
+        _btn_sec = (
+            "QPushButton { background: #132030; color: #8ad7ff; font-weight: 600; font-size: 12px;"
+            " border-radius: 8px; border: 1px solid #1e3045; }"
+            "QPushButton:hover { background: #1a2e45; border-color: #2d4f72; }"
+            "QPushButton::menu-indicator { width: 0; }"
+        )
+        self.import_project_btn = QPushButton(t("Import"))
+        self.import_project_btn.setFixedHeight(36)
+        self.import_project_btn.setMinimumWidth(76)
+        self.import_project_btn.setStyleSheet(_btn_sec)
         self.import_project_menu = QMenu(self.import_project_btn)
-        self.import_project_menu.setStyleSheet("QMenu { background: #101b2c; color: #cfe6ff; border: 1px solid #34506f; } QMenu::item { padding: 9px 16px; } QMenu::item:selected { background: #29405d; }")
+        self.import_project_menu.setStyleSheet(
+            "QMenu { background: #101b2c; color: #cfe6ff; border: 1px solid #34506f; }"
+            "QMenu::item { padding: 9px 16px; } QMenu::item:selected { background: #29405d; }"
+        )
         self.import_capcap_action = self.import_project_menu.addAction(t("Import CapCap package…"))
         self.import_capcut_action = self.import_project_menu.addAction(t("Import exported CapCut package…"))
         self.import_capcap_action.triggered.connect(self._on_import_capcap_package)
         self.import_capcut_action.triggered.connect(self._on_import_capcut_package)
         self.import_project_btn.setMenu(self.import_project_menu)
-        action_row_one.addWidget(self.import_project_btn)
+        top.addWidget(self.import_project_btn)
+
+        # Notification bell + help
         from ui.views.notification_center import NotificationBell
-        self.notification_bell=NotificationBell(self._supporter_controller,self)
+        self.notification_bell = NotificationBell(self._supporter_controller, self)
         bind_help(self.notification_bell, "launcher.notifications")
-        action_row_one.addWidget(self.notification_bell)
+        self.notification_bell.setFixedSize(36, 36)
+        top.addWidget(self.notification_bell)
         self.help_btn = create_help_button(self, "launcher.window", compact=False)
-        self.help_btn.setFixedSize(44, 44)
-        action_row_one.addWidget(self.help_btn)
+        self.help_btn.setFixedSize(36, 36)
+        top.addWidget(self.help_btn)
 
+        # ⋮ overflow menu (Media Tools, Resources, Clean, Folder, About)
+        _overflow_style = (
+            "QPushButton { background: transparent; color: #6a8aaa; border: 1px solid #1e3045;"
+            " border-radius: 8px; font-size: 18px; font-weight: 900; }"
+            "QPushButton:hover { background: #111d2c; color: #8ad7ff; border-color: #2d4f72; }"
+            "QPushButton::menu-indicator { width: 0; }"
+        )
+        _overflow_menu_style = (
+            "QMenu { background: #101b2c; color: #cfe6ff; border: 1px solid #34506f; }"
+            "QMenu::item { padding: 9px 18px; font-size: 12px; }"
+            "QMenu::item:selected { background: #29405d; }"
+            "QMenu::separator { height: 1px; background: #1e3045; margin: 4px 0; }"
+        )
+        _more_btn = QPushButton("⋯")
+        _more_btn.setFixedSize(36, 36)
+        _more_btn.setStyleSheet(_overflow_style)
+        _more_menu = QMenu(_more_btn)
+        _more_menu.setStyleSheet(_overflow_menu_style)
+
+        # Keep hidden QPushButton instances for bind_help + _retranslate_ui compatibility
         self.split_btn = QPushButton(t("Media Tools"))
+        self.split_btn.setVisible(False)
         self.split_btn.setToolTip(t("Split video, merge videos, separate or mux audio & video"))
-        self.split_btn.setMinimumHeight(44)
-        self.split_btn.setMinimumWidth(120)
-        self.split_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #22344d;
-                color: #8ad7ff;
-                font-weight: 600;
-                font-size: 13px;
-                border-radius: 8px;
-                border: 1px solid #34506f;
-            }
-            QPushButton:hover {
-                background-color: #29405d;
-            }
-        """)
         self.split_btn.clicked.connect(self._on_split_video)
-        utility_row.addWidget(self.split_btn)
-
-        self.resource_btn = QPushButton("Manage Resources")
-        self.resource_btn.setMinimumHeight(44)
-        self.resource_btn.setMinimumWidth(150)
-        self.resource_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #22344d;
-                color: #8ad7ff;
-                font-weight: 600;
-                font-size: 13px;
-                border-radius: 8px;
-                border: 1px solid #34506f;
-            }
-            QPushButton:hover {
-                background-color: #29405d;
-            }
-        """)
+        self.resource_btn = QPushButton(t("Manage Resources"))
+        self.resource_btn.setVisible(False)
         self.resource_btn.clicked.connect(self._on_manage_resources)
-        utility_row.addWidget(self.resource_btn)
-
-        self.clean_video_btn = QPushButton("Clean Video Data")
-        self.clean_video_btn.setMinimumHeight(44)
-        self.clean_video_btn.setMinimumWidth(145)
-        self.clean_video_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #3a2630;
-                color: #ffb3bd;
-                font-weight: 600;
-                font-size: 13px;
-                border-radius: 8px;
-                border: 1px solid #70404e;
-            }
-            QPushButton:hover { background-color: #52303c; }
-        """)
-        self.clean_video_btn.setToolTip("Remove generated project data and video preview caches")
+        self.clean_video_btn = QPushButton(t("Clean Video Data"))
+        self.clean_video_btn.setVisible(False)
+        self.clean_video_btn.setToolTip(t("Remove generated project data and video preview caches"))
         self.clean_video_btn.clicked.connect(self._on_clean_video_data)
-        action_row_two.addWidget(self.clean_video_btn)
-
-        self.open_project_btn = QPushButton("Open Project Folder")
-        self.open_project_btn.setMinimumHeight(44)
-        self.open_project_btn.setMinimumWidth(165)
-        self.open_project_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #22344d;
-                color: #8ad7ff;
-                font-weight: 600;
-                font-size: 13px;
-                border-radius: 8px;
-                border: 1px solid #34506f;
-            }
-            QPushButton:hover { background-color: #29405d; }
-        """)
-        self.open_project_btn.setToolTip("Open the CapCap projects folder")
+        self.open_project_btn = QPushButton(t("Open Project Folder"))
+        self.open_project_btn.setVisible(False)
+        self.open_project_btn.setToolTip(t("Open the CapCap projects folder"))
         self.open_project_btn.clicked.connect(self._on_open_project_folder)
-        action_row_two.insertWidget(0, self.open_project_btn)
-
-        self.about_btn = QPushButton("About / Help")
-        self.about_btn.setMinimumHeight(44)
-        self.about_btn.setMinimumWidth(145)
-        self.about_btn.setStyleSheet("""
-            QPushButton {
-                background-color: #22344d;
-                color: #8ad7ff;
-                font-weight: 600;
-                font-size: 13px;
-                border-radius: 8px;
-                border: 1px solid #34506f;
-            }
-            QPushButton:hover { background-color: #29405d; }
-        """)
+        self.about_btn = QPushButton(t("About / Help"))
+        self.about_btn.setVisible(False)
         self.about_btn.clicked.connect(self._on_about)
-        action_row_two.addWidget(self.about_btn)
-        action_row_two.addStretch()
 
-        action_rows.addLayout(action_row_one)
-        action_rows.addLayout(utility_row)
-        action_rows.addLayout(action_row_two)
-        header.addLayout(action_rows)
-        root.addLayout(header)
+        _a_split = _more_menu.addAction(t("Media Tools"))
+        _a_split.triggered.connect(self._on_split_video)
+        _a_res = _more_menu.addAction(t("Manage Resources"))
+        _a_res.triggered.connect(self._on_manage_resources)
+        _more_menu.addSeparator()
+        _a_clean = _more_menu.addAction(t("Clean Video Data"))
+        _a_clean.triggered.connect(self._on_clean_video_data)
+        _a_folder = _more_menu.addAction(t("Open Project Folder"))
+        _a_folder.triggered.connect(self._on_open_project_folder)
+        _more_menu.addSeparator()
+        _a_about = _more_menu.addAction(t("About / Help"))
+        _a_about.triggered.connect(self._on_about)
+        _more_btn.setMenu(_more_menu)
+        top.addWidget(_more_btn)
 
+        root.addLayout(top)
+
+        # ── ALERT BANNERS ────────────────────────────────────────────────
+        self._gpu_diagnostic_label = QLabel(self)
+        self._gpu_diagnostic_label.setWordWrap(True)
+        self._gpu_diagnostic_label.setStyleSheet("font-size: 11px; color: #ffa500;")
+        root.addWidget(self._gpu_diagnostic_label)
+        self._update_gpu_diagnostic_label()
+
+        self._missing_label = QLabel("", self)
+        self._missing_label.setWordWrap(True)
+        self._missing_label.setStyleSheet(
+            "font-size: 11px; color: #ff6b6b; padding: 4px 8px;"
+            " background-color: #3b1a1a; border: 1px solid #ff6b6b55; border-radius: 6px;"
+        )
+        self._missing_label.hide()
+        root.addWidget(self._missing_label)
+
+        # ── PROJECTS HEADER ──────────────────────────────────────────────
         projects_header_row = QHBoxLayout()
-        projects_header_row.setContentsMargins(0, 0, 0, 0)
-        self.section_label = QLabel("Recent Projects")
+        projects_header_row.setContentsMargins(0, 4, 0, 0)
+        self.section_label = QLabel(t("Recent Projects"))
         self.section_label.setStyleSheet("font-size: 14px; font-weight: 700; color: #8ad7ff;")
         projects_header_row.addWidget(self.section_label)
         projects_header_row.addStretch()
@@ -1076,7 +1015,7 @@ class LauncherWindow(QDialog):
         projects_header_row.addWidget(self._search_bar)
         root.addLayout(projects_header_row)
 
-        # Filter tabs (like Legion Studio)
+        # ── FILTER TABS ──────────────────────────────────────────────────
         self._active_filter = "all"
         self._filter_bar = QWidget()
         filter_layout = QHBoxLayout(self._filter_bar)
@@ -1101,30 +1040,26 @@ class LauncherWindow(QDialog):
         filter_layout.addStretch()
         root.addWidget(self._filter_bar)
 
-        # Column headers (like Legion Studio table header)
+        # ── COLUMN HEADERS ───────────────────────────────────────────────
         self._col_header = QWidget()
         col_h_layout = QHBoxLayout(self._col_header)
         col_h_layout.setContentsMargins(12, 2, 12, 2)
         col_h_layout.setSpacing(0)
         _ch_style = "color: #2e4a65; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;"
-        _thumb_ph = QLabel()
-        _thumb_ph.setFixedWidth(84 + 14)
+        _thumb_ph = QLabel(); _thumb_ph.setFixedWidth(84 + 14)
         col_h_layout.addWidget(_thumb_ph)
-        _name_col_lbl = QLabel("PROJECT / LANGUAGE")
-        _name_col_lbl.setStyleSheet(_ch_style)
+        _name_col_lbl = QLabel("PROJECT / LANGUAGE"); _name_col_lbl.setStyleSheet(_ch_style)
         col_h_layout.addWidget(_name_col_lbl, 2)
-        _prog_col_lbl = QLabel("PROGRESS / STATUS")
-        _prog_col_lbl.setStyleSheet(_ch_style)
+        _prog_col_lbl = QLabel("PROGRESS / STATUS"); _prog_col_lbl.setStyleSheet(_ch_style)
         col_h_layout.addWidget(_prog_col_lbl, 2)
-        _act_col_lbl = QLabel("ACTIONS")
-        _act_col_lbl.setStyleSheet(_ch_style)
+        _act_col_lbl = QLabel("ACTIONS"); _act_col_lbl.setStyleSheet(_ch_style)
         _act_col_lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         col_h_layout.addWidget(_act_col_lbl)
-        _act_ph = QLabel()
-        _act_ph.setFixedWidth(38 + 6)
+        _act_ph = QLabel(); _act_ph.setFixedWidth(38 + 6)
         col_h_layout.addWidget(_act_ph)
         root.addWidget(self._col_header)
 
+        # ── PROJECT LIST ─────────────────────────────────────────────────
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.NoFrame)
