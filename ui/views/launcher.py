@@ -305,33 +305,33 @@ class ProjectRow(QFrame):
         self._orig_pixmap = None
         self.thumb_ready.connect(self._on_thumb_ready)
         self.setObjectName("projectRow")
-        self.setFixedHeight(76)
+        self.setFixedHeight(52)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
         self.setCursor(Qt.PointingHandCursor)
         self.setStyleSheet(
-            "QFrame#projectRow { background-color: #0e1a2a; border: 1px solid #1c2f45; border-radius: 10px; }"
-            "QFrame#projectRow:hover { background-color: #122030; border-color: #2d4f72; }"
+            "QFrame#projectRow { background-color: #0c0d16; border: 1px solid #161828; border-radius: 8px; }"
+            "QFrame#projectRow:hover { background-color: #0f1020; border-color: #232540; }"
         )
 
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(12, 10, 12, 10)
-        layout.setSpacing(14)
+        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setSpacing(10)
 
         self.thumb_label = QLabel()
-        self.thumb_label.setFixedSize(84, 56)
+        self.thumb_label.setFixedSize(62, 40)
         self.thumb_label.setAlignment(Qt.AlignCenter)
         self.thumb_label.setStyleSheet(
-            "background-color: #0d1220; border-radius: 6px; color: #445566; font-size: 16px;"
+            "background-color: #090910; border-radius: 5px; color: #2a3a4a; font-size: 14px;"
         )
         self.thumb_label.setText("▶")
         layout.addWidget(self.thumb_label)
 
         info_col = QVBoxLayout()
-        info_col.setSpacing(3)
+        info_col.setSpacing(1)
         info_col.setContentsMargins(0, 0, 0, 0)
         self.name_label = QLabel(os.path.basename(video_path))
         self.name_label.setStyleSheet(
-            "color: #dce8f5; font-size: 12px; font-weight: 600; background: transparent; border: none;"
+            "color: #c8d8e8; font-size: 11px; font-weight: 600; background: transparent; border: none;"
         )
         self.name_label.setMaximumWidth(300)
         dur = _get_video_duration(video_path)
@@ -341,25 +341,24 @@ class ProjectRow(QFrame):
             dur_str = f"{int(dur // 60)}:{int(dur % 60):02d}"
         else:
             dur_str = "—"
-        self.dur_label = QLabel(dur_str)
-        self.dur_label.setStyleSheet("color: #4a6a8a; font-size: 11px; background: transparent; border: none;")
         src_lang, tgt_lang = _project_languages(video_path)
         if src_lang or tgt_lang:
-            lang_text = f"{src_lang} → {tgt_lang}" if (src_lang and tgt_lang) else (src_lang or tgt_lang)
+            lang_text = f"{src_lang}→{tgt_lang}" if (src_lang and tgt_lang) else (src_lang or tgt_lang)
         else:
             lang_text = ""
+        meta_text = " · ".join(filter(None, [dur_str if dur_str != "—" else "", lang_text]))
+        self.dur_label = QLabel(meta_text or dur_str)
+        self.dur_label.setStyleSheet("color: #3a5068; font-size: 10px; background: transparent; border: none;")
         self.lang_label = QLabel(lang_text)
         self.lang_label.setStyleSheet(
             "color: #3fa85f; font-size: 10px; font-weight: 700; background: transparent; border: none;"
         )
         info_col.addWidget(self.name_label)
         info_col.addWidget(self.dur_label)
-        if lang_text:
-            info_col.addWidget(self.lang_label)
         layout.addLayout(info_col, 2)
 
         status_col = QVBoxLayout()
-        status_col.setSpacing(5)
+        status_col.setSpacing(3)
         status_col.setContentsMargins(0, 0, 0, 0)
         stage_text, stage_color = _project_pipeline_status(video_path)
         pct = _project_pipeline_progress(video_path)
@@ -367,15 +366,15 @@ class ProjectRow(QFrame):
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(pct)
         self.progress_bar.setTextVisible(False)
-        self.progress_bar.setFixedHeight(5)
+        self.progress_bar.setFixedHeight(3)
         self.progress_bar.setStyleSheet(
-            "QProgressBar { background-color: #182a3c; border-radius: 2px; border: none; }"
-            "QProgressBar::chunk { background-color: #5dcf6e; border-radius: 2px; }"
+            "QProgressBar { background-color: #111218; border-radius: 1px; border: none; }"
+            "QProgressBar::chunk { background-color: #4ecdc4; border-radius: 1px; }"
         )
         self.stage_label = QLabel(t(stage_text))
         self.stage_label.setAlignment(Qt.AlignCenter)
         self.stage_label.setStyleSheet(
-            f"color: {stage_color}; font-size: 10px; font-weight: 700; background: transparent; border: none;"
+            f"color: {stage_color}; font-size: 10px; font-weight: 600; background: transparent; border: none;"
         )
         status_col.addWidget(self.progress_bar)
         status_col.addWidget(self.stage_label)
@@ -385,21 +384,21 @@ class ProjectRow(QFrame):
         btn_layout.setSpacing(6)
         btn_layout.setContentsMargins(0, 0, 0, 0)
         self.editor_btn = QPushButton("Editor")
-        self.editor_btn.setFixedHeight(32)
-        self.editor_btn.setMinimumWidth(68)
+        self.editor_btn.setFixedHeight(28)
+        self.editor_btn.setMinimumWidth(60)
         self.editor_btn.setStyleSheet(
-            "QPushButton { background: #1a2f4a; color: #78b8ff; border: 1px solid #2d4f72;"
-            " border-radius: 7px; padding: 4px 10px; font-size: 11px; font-weight: 600; }"
-            "QPushButton:hover { background: #223d60; border-color: #4d82b5; }"
-            "QPushButton:disabled { color: #3a5572; background: #111e30; border-color: #1e3045; }"
+            "QPushButton { background: #131620; color: #6898c8; border: 1px solid #1e2438;"
+            " border-radius: 6px; padding: 3px 8px; font-size: 10px; font-weight: 600; }"
+            "QPushButton:hover { background: #1a2030; border-color: #3058a0; color: #90b8e8; }"
+            "QPushButton:disabled { color: #2a3850; background: #0d0e18; border-color: #141624; }"
         )
         self.editor_btn.clicked.connect(self._on_open_editor)
         self.delete_btn = QPushButton("✕")
-        self.delete_btn.setFixedSize(32, 32)
+        self.delete_btn.setFixedSize(28, 28)
         self.delete_btn.setStyleSheet(
-            "QPushButton { color: #c47070; background: #1f1522; border: 1px solid #4a2a35;"
-            " border-radius: 7px; font-size: 12px; font-weight: 700; }"
-            "QPushButton:hover { background: #3a1a28; color: #f4a3a3; border-color: #7a3a4a; }"
+            "QPushButton { color: #6a3a3a; background: transparent; border: none;"
+            " border-radius: 6px; font-size: 11px; font-weight: 700; }"
+            "QPushButton:hover { background: #2a1018; color: #e08080; }"
         )
         self.delete_btn.clicked.connect(lambda: self.delete_requested.emit(self.video_path))
         btn_layout.addWidget(self.editor_btn)
@@ -457,7 +456,7 @@ class ProjectRow(QFrame):
             return
         self.thumb_label.setText("")
         self.thumb_label.setPixmap(
-            self._orig_pixmap.scaled(84, 56, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+            self._orig_pixmap.scaled(62, 40, Qt.KeepAspectRatio, Qt.SmoothTransformation)
         )
 
     def _on_open_editor(self):
@@ -753,7 +752,7 @@ class LauncherWindow(QDialog):
         self.setMinimumSize(1040, 680)
         self.setStyleSheet("""
             QDialog {
-                background-color: #0a101e;
+                background-color: #07080f;
                 color: #cfe6ff;
             }
             #statusCard {
@@ -1007,9 +1006,9 @@ class LauncherWindow(QDialog):
         self._search_bar.setPlaceholderText(t("Search projects..."))
         self._search_bar.setFixedSize(220, 32)
         self._search_bar.setStyleSheet(
-            "QLineEdit { background: #0e1a2a; color: #c8dff5; border: 1px solid #1e3045;"
-            " border-radius: 8px; padding: 4px 10px; font-size: 11px; }"
-            "QLineEdit:focus { border-color: #3d6a99; background: #122030; }"
+            "QLineEdit { background: #0a0b14; color: #8898a8; border: 1px solid #141620;"
+            " border-radius: 6px; padding: 3px 10px; font-size: 10px; }"
+            "QLineEdit:focus { border-color: #2a3858; background: #0d0e18; color: #c0d0e0; }"
         )
         self._search_bar.textChanged.connect(self._on_search_changed)
         projects_header_row.addWidget(self._search_bar)
@@ -1023,10 +1022,10 @@ class LauncherWindow(QDialog):
         filter_layout.setSpacing(6)
         self._filter_buttons = {}
         _FILTER_STYLE = (
-            "QPushButton { color: #6a8aaa; background: transparent; border: 1px solid #1e3045;"
-            " border-radius: 7px; padding: 4px 14px; font-size: 11px; font-weight: 600; }"
-            "QPushButton:checked { color: #78b8ff; background: #162638; border-color: #3d6a99; }"
-            "QPushButton:hover:!checked { color: #9abcd6; background: #111d2c; }"
+            "QPushButton { color: #3a5060; background: transparent; border: 1px solid #141620;"
+            " border-radius: 6px; padding: 3px 12px; font-size: 10px; font-weight: 600; }"
+            "QPushButton:checked { color: #4ecdc4; background: #0d1820; border-color: #2a5048; }"
+            "QPushButton:hover:!checked { color: #6a8898; background: #0a0c14; }"
         )
         for _key, _lbl in (("all", "All"), ("ready", "Not started"),
                            ("in_progress", "In progress"), ("done", "Exported")):
@@ -1045,8 +1044,8 @@ class LauncherWindow(QDialog):
         col_h_layout = QHBoxLayout(self._col_header)
         col_h_layout.setContentsMargins(12, 2, 12, 2)
         col_h_layout.setSpacing(0)
-        _ch_style = "color: #2e4a65; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;"
-        _thumb_ph = QLabel(); _thumb_ph.setFixedWidth(84 + 14)
+        _ch_style = "color: #202838; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;"
+        _thumb_ph = QLabel(); _thumb_ph.setFixedWidth(62 + 10)
         col_h_layout.addWidget(_thumb_ph)
         _name_col_lbl = QLabel("PROJECT / LANGUAGE"); _name_col_lbl.setStyleSheet(_ch_style)
         col_h_layout.addWidget(_name_col_lbl, 2)
@@ -1055,7 +1054,7 @@ class LauncherWindow(QDialog):
         _act_col_lbl = QLabel("ACTIONS"); _act_col_lbl.setStyleSheet(_ch_style)
         _act_col_lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         col_h_layout.addWidget(_act_col_lbl)
-        _act_ph = QLabel(); _act_ph.setFixedWidth(38 + 6)
+        _act_ph = QLabel(); _act_ph.setFixedWidth(28 + 6)
         col_h_layout.addWidget(_act_ph)
         root.addWidget(self._col_header)
 
@@ -1068,7 +1067,7 @@ class LauncherWindow(QDialog):
         self.list_widget = QWidget()
         self.list_layout = QVBoxLayout(self.list_widget)
         self.list_layout.setContentsMargins(0, 0, 0, 0)
-        self.list_layout.setSpacing(4)
+        self.list_layout.setSpacing(2)
         self.list_layout.setAlignment(Qt.AlignTop)
         # Keep these aliases so older code that refs grid_widget still compiles
         self.grid_widget = self.list_widget
