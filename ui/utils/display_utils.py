@@ -358,7 +358,7 @@ def apply_application_dark_theme(target):
     """Apply CapCap's deep dark palette to the QApplication or window.
 
     This ensures that Windows Win32 window creation and Qt canvas painting
-    use a dark navy erase brush (#101826) instead of the OS default white (#FFFFFF),
+    use a near-black erase brush (#07080f) instead of the OS default white (#FFFFFF),
     preventing any white background flash during window show and layout transitions.
     """
     try:
@@ -366,19 +366,19 @@ def apply_application_dark_theme(target):
         from PySide6.QtGui import QColor, QPalette
 
         dark_palette = QPalette()
-        dark_palette.setColor(QPalette.Window, QColor("#101826"))
-        dark_palette.setColor(QPalette.WindowText, QColor("#dbe5f3"))
-        dark_palette.setColor(QPalette.Base, QColor("#101826"))
-        dark_palette.setColor(QPalette.AlternateBase, QColor("#121b2b"))
-        dark_palette.setColor(QPalette.ToolTipBase, QColor("#101826"))
-        dark_palette.setColor(QPalette.ToolTipText, QColor("#dbe5f3"))
-        dark_palette.setColor(QPalette.Text, QColor("#dbe5f3"))
-        dark_palette.setColor(QPalette.Button, QColor("#121b2b"))
-        dark_palette.setColor(QPalette.ButtonText, QColor("#dbe5f3"))
+        dark_palette.setColor(QPalette.Window, QColor("#07080f"))
+        dark_palette.setColor(QPalette.WindowText, QColor("#c8d8e8"))
+        dark_palette.setColor(QPalette.Base, QColor("#09090e"))
+        dark_palette.setColor(QPalette.AlternateBase, QColor("#0a0b14"))
+        dark_palette.setColor(QPalette.ToolTipBase, QColor("#09090e"))
+        dark_palette.setColor(QPalette.ToolTipText, QColor("#c8d8e8"))
+        dark_palette.setColor(QPalette.Text, QColor("#c8d8e8"))
+        dark_palette.setColor(QPalette.Button, QColor("#0d1016"))
+        dark_palette.setColor(QPalette.ButtonText, QColor("#c0d0e0"))
         dark_palette.setColor(QPalette.BrightText, Qt.red)
-        dark_palette.setColor(QPalette.Link, QColor("#38bdf8"))
-        dark_palette.setColor(QPalette.Highlight, QColor("#0ea5e9"))
-        dark_palette.setColor(QPalette.HighlightedText, Qt.white)
+        dark_palette.setColor(QPalette.Link, QColor("#4ecdc4"))
+        dark_palette.setColor(QPalette.Highlight, QColor("#4ecdc4"))
+        dark_palette.setColor(QPalette.HighlightedText, QColor("#040608"))
         target.setPalette(dark_palette)
     except Exception:
         pass
