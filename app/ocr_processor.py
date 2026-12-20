@@ -202,10 +202,6 @@ def _get_lock():
     return _OCR_ENGINE_LOCK
 
 
-def _ffmpeg_path():
-    return os.path.join(bin_path("ffmpeg"), "ffmpeg.exe")
-
-
 def _probe_video_duration(video_path):
     """Read container metadata without decoding the entire video first."""
     try:

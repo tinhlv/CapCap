@@ -32,16 +32,25 @@ def _normalizer_signature(dictionary) -> str:
         return ""
 
 
+_VOICE_PREVIEW_UTILS = None
+
+
 def _get_voice_preview_utils():
     """Robustly resolve voice_preview_utils across source and frozen environments."""
+    global _VOICE_PREVIEW_UTILS
+    if _VOICE_PREVIEW_UTILS is not None:
+        return _VOICE_PREVIEW_UTILS
+
     try:
         from app.utils import voice_preview_utils as _vpu
+        _VOICE_PREVIEW_UTILS = _vpu
         return _vpu
     except (ImportError, ModuleNotFoundError):
         pass
 
     try:
         from utils import voice_preview_utils as _vpu
+        _VOICE_PREVIEW_UTILS = _vpu
         return _vpu
     except (ImportError, ModuleNotFoundError):
         pass
@@ -60,6 +69,7 @@ def _get_voice_preview_utils():
                 spec = importlib.util.spec_from_file_location("capcap_voice_preview_utils", cand)
                 mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(mod)
+                _VOICE_PREVIEW_UTILS = mod
                 return mod
             except Exception:
                 continue

@@ -17,6 +17,7 @@ from runtime_paths import (
     temp_path,
     workspace_root,
     subprocess_text_kwargs,
+    ffmpeg_path as _ffmpeg_path,
 )
 
 
@@ -458,13 +459,6 @@ def save_cloned_voice(
         "ref_text": ref_text.strip(),
         "gender": gender,
     }
-
-
-def _ffmpeg_path() -> str:
-    for candidate in [bin_path("ffmpeg", "ffmpeg.exe"), bin_path("ffmpeg.exe")]:
-        if os.path.isfile(candidate):
-            return candidate
-    return "ffmpeg"
 
 
 _CLONE_VOICE_REGISTER_LOCK = threading.Lock()

@@ -10,7 +10,7 @@ from collections import deque
 from functools import lru_cache
 
 from audio_output import audio_encoding_args
-from runtime_paths import asset_path, bin_path, temp_path
+from runtime_paths import asset_path, bin_path, temp_path, ffmpeg_path as _ffmpeg_path, ffprobe_path as _ffprobe_path, subprocess_hidden_kwargs, subprocess_text_kwargs
 from video_filter_chain import (
     build_video_color_chain,
     build_video_filter_chain,
@@ -20,33 +20,8 @@ from video_filter_chain import (
 )
 
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-def _ffmpeg_path(override=None):
-    if override:
-        return override
-    return bin_path("ffmpeg", "ffmpeg.exe")
-
-
-def _ffprobe_path():
-    return bin_path("ffmpeg", "ffprobe.exe")
-
-
-def _subprocess_run_kwargs() -> dict:
-    kwargs = {}
-    if os.name == "nt":
-        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        startupinfo = subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        kwargs["startupinfo"] = startupinfo
-    return kwargs
-
-
-def _text_subprocess_run_kwargs() -> dict:
-    """Decode FFmpeg diagnostics independently of the Windows ANSI locale."""
-    return {"text": True, "encoding": "utf-8", "errors": "replace", **_subprocess_run_kwargs()}
+# _ffmpeg_path, _ffprobe_path, subprocess_hidden_kwargs, subprocess_text_kwargs
+# are imported from runtime_paths above.
 
 
 class _CompletedProcess:
@@ -78,7 +53,7 @@ def _run_ffmpeg_command_with_progress_impl(command: list, total_duration: float 
     out_time_us and speed to report real-time percentage and formatted progress.
     """
     if not on_progress or not total_duration or total_duration <= 0:
-        return subprocess.run(command, capture_output=True, check=True, **_text_subprocess_run_kwargs())
+        return subprocess.run(command, capture_output=True, check=True, **subprocess_text_kwargs())
 
     cmd = list(command)
     cmd.insert(1, "-progress")
@@ -89,7 +64,7 @@ def _run_ffmpeg_command_with_progress_impl(command: list, total_duration: float 
         cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
-        **_text_subprocess_run_kwargs(),
+        **subprocess_text_kwargs(),
     )
 
     stderr_tail = deque(maxlen=400)
@@ -311,7 +286,7 @@ def _calibrated_libass_metric_scale(font_name: str, font_size: int, font_scale: 
             "-f", "lavfi", "-i", "color=c=black:s=2048x256:d=0.1",
             "-vf", _ass_filter_expression(ass_path), "-frames:v", "1", image_path,
         ]
-        subprocess.run(command, check=True, timeout=15, **_subprocess_run_kwargs())
+        subprocess.run(command, check=True, timeout=15, **subprocess_hidden_kwargs())
         from PIL import Image
         image = Image.open(image_path).convert("RGB")
         xs = []
@@ -476,7 +451,7 @@ def _measure_libass_cue_bounds(
             "-pix_fmt", "gray", "-f", "rawvideo", "-",
         ]
         process = subprocess.Popen(
-            command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **_subprocess_run_kwargs()
+            command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **subprocess_hidden_kwargs()
         )
         frame_size = max(1, int(video_width) * int(video_height))
         bounds: list[tuple[int, int, int, int] | None] = []
@@ -877,116 +852,66 @@ def _map_normalized_overlays_to_canvas(regions, source_width, source_height,
     return mapped
 
 
-def _normalize_video_filter_state(video_filter_state) -> dict:
-    return normalize_video_filter_state(video_filter_state)
+_VIDEO_PROBE_CACHE: dict = {}
 
 
-def _build_video_filter_chain(video_filter_state=None):
-    return build_video_filter_chain(video_filter_state)
-
-
-def _build_video_color_chain(video_filter_state=None):
-    return build_video_color_chain(video_filter_state)
-
-
-def _build_video_lut_chain(video_filter_state=None):
-    return build_video_lut_chain(video_filter_state)
-
-
-_VIDEO_DIMS_CACHE: dict = {}
-_VIDEO_DUR_CACHE: dict = {}
+def _probe_video(video_path: str) -> dict:
+    """Single ffprobe call → {width, height, duration, has_audio}. Cached by (path, mtime)."""
+    import json as _json
+    norm = os.path.abspath(video_path)
+    try:
+        key = (norm, os.path.getmtime(norm))
+    except OSError:
+        key = None
+    if key and key in _VIDEO_PROBE_CACHE:
+        return _VIDEO_PROBE_CACHE[key]
+    info = {"width": 1920, "height": 1080, "duration": 0.0, "has_audio": False}
+    ffprobe = _ffprobe_path()
+    if not os.path.exists(ffprobe):
+        return info
+    try:
+        proc = subprocess.run(
+            [ffprobe, "-v", "error", "-print_format", "json",
+             "-show_entries", "format=duration",
+             "-show_entries", "stream=codec_type,width,height",
+             video_path],
+            capture_output=True, check=True, **subprocess_text_kwargs(),
+        )
+        data = _json.loads(proc.stdout)
+        found_video = False
+        for stream in data.get("streams", []):
+            ct = stream.get("codec_type", "")
+            if ct == "video" and not found_video:
+                info["width"] = int(stream.get("width") or 1920)
+                info["height"] = int(stream.get("height") or 1080)
+                found_video = True
+            elif ct == "audio":
+                info["has_audio"] = True
+        info["duration"] = float((data.get("format") or {}).get("duration") or 0.0)
+    except Exception:
+        pass
+    if key:
+        _VIDEO_PROBE_CACHE[key] = info
+    return info
 
 
 def get_video_dimensions(video_path):
-    """Return (width, height) of the first video stream using ffprobe.
-    Falls back to (1920, 1080) if ffprobe is unavailable or fails.
-    """
     if not video_path:
         return 1920, 1080
-    norm_path = os.path.abspath(video_path)
-    try:
-        mtime = os.path.getmtime(norm_path)
-        cache_key = (norm_path, mtime)
-        if cache_key in _VIDEO_DIMS_CACHE:
-            return _VIDEO_DIMS_CACHE[cache_key]
-    except OSError:
-        cache_key = None
-
-    ffprobe = _ffprobe_path()
-    if not os.path.exists(ffprobe):
-        print("ffprobe not found — using default resolution 1920x1080")
-        return 1920, 1080
-    try:
-        result = subprocess.run(
-            [ffprobe, '-v', 'error',
-             '-select_streams', 'v:0',
-             '-show_entries', 'stream=width,height',
-             '-of', 'csv=s=x:p=0',
-             video_path],
-            capture_output=True, check=True,
-            **_text_subprocess_run_kwargs(),
-        )
-        w, h = result.stdout.strip().split('x')
-        res = int(w), int(h)
-        if cache_key:
-            _VIDEO_DIMS_CACHE[cache_key] = res
-        return res
-    except Exception as e:
-        print(f"ffprobe failed ({e}) — using default 1920x1080")
-        return 1920, 1080
+    info = _probe_video(video_path)
+    return info["width"], info["height"]
 
 
 def get_video_duration(video_path):
-    """Return duration in seconds of the video using ffprobe."""
     if not video_path:
         return 0.0
-    norm_path = os.path.abspath(video_path)
-    try:
-        mtime = os.path.getmtime(norm_path)
-        cache_key = (norm_path, mtime)
-        if cache_key in _VIDEO_DUR_CACHE:
-            return _VIDEO_DUR_CACHE[cache_key]
-    except OSError:
-        cache_key = None
-
-    ffprobe = _ffprobe_path()
-    if not os.path.exists(ffprobe):
-        return 0.0
-    try:
-        result = subprocess.run(
-            [ffprobe, '-v', 'error',
-             '-show_entries', 'format=duration',
-             '-of', 'default=noprint_wrappers=1:nokey=1',
-             video_path],
-            capture_output=True, check=True,
-            **_text_subprocess_run_kwargs(),
-        )
-        dur = float(result.stdout.strip() or 0.0)
-        if cache_key:
-            _VIDEO_DUR_CACHE[cache_key] = dur
-        return dur
-    except Exception:
-        return 0.0
+    return _probe_video(video_path)["duration"]
 
 
 def _has_audio_stream(video_path):
-    """Check if the video has at least one audio stream."""
-    ffprobe = _ffprobe_path()
-    if not os.path.exists(ffprobe):
+    if not video_path:
         return False
-    try:
-        result = subprocess.run(
-            [ffprobe, '-v', 'error',
-             '-select_streams', 'a:0',
-             '-show_entries', 'stream=index',
-             '-of', 'csv=p=0',
-             video_path],
-            capture_output=True, check=True,
-            **_text_subprocess_run_kwargs(),
-        )
-        return bool(result.stdout.strip())
-    except Exception:
-        return False
+    return _probe_video(video_path)["has_audio"]
 
 
 # ---------------------------------------------------------------------------
@@ -2004,7 +1929,7 @@ def embed_ass_subtitles(video_path, ass_path, output_path, ffmpeg_path=None, blu
                 filter_parts.append(warp_filter)
                 current_label = f"[{warp_v_pad.strip('[]')}]"
         
-        filter_video_chain = _build_video_color_chain(video_filter_state)
+        filter_video_chain = build_video_color_chain(video_filter_state)
         if filter_video_chain:
             filter_parts.append(f"{current_label}{filter_video_chain}[filtered]")
             current_label = "[filtered]"
@@ -2020,7 +1945,7 @@ def embed_ass_subtitles(video_path, ass_path, output_path, ffmpeg_path=None, blu
                 matches = re.findall(r'\[m\d+\]', mask_chain)
                 if matches:
                     current_label = matches[-1]
-        lut_chain = _build_video_lut_chain(video_filter_state)
+        lut_chain = build_video_lut_chain(video_filter_state)
         if lut_chain:
             filter_parts.append(f"{current_label}{lut_chain}[lut_filtered]")
             current_label = "[lut_filtered]"
@@ -2237,7 +2162,7 @@ def _build_logo_overlay_command(ffmpeg, video_path, ass_path, output_path, logo_
             main_label = warp_v_pad.strip("[]")
     
     # Apply video filter chain
-    filter_video_chain = _build_video_color_chain(video_filter_state)
+    filter_video_chain = build_video_color_chain(video_filter_state)
     if filter_video_chain:
         filter_parts.append(f"[{main_label}]{filter_video_chain}[filtered]")
         main_label = "filtered"
@@ -2255,7 +2180,7 @@ def _build_logo_overlay_command(ffmpeg, video_path, ass_path, output_path, logo_
         else:
             main_label = "masked"
 
-    lut_chain = _build_video_lut_chain(video_filter_state)
+    lut_chain = build_video_lut_chain(video_filter_state)
     if lut_chain:
         filter_parts.append(f"[{main_label}]{lut_chain}[lut_filtered]")
         main_label = "lut_filtered"
@@ -2349,7 +2274,7 @@ def extract_audio(video_path, audio_output_path, ffmpeg_path=None):
     ]
     print(f"Executing: {' '.join(command)}")
     try:
-        subprocess.run(command, capture_output=True, check=True, **_text_subprocess_run_kwargs())
+        subprocess.run(command, capture_output=True, check=True, **subprocess_text_kwargs())
         print("Audio extraction successful.")
         return True
     except subprocess.CalledProcessError as e:

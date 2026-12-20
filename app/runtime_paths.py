@@ -135,7 +135,7 @@ def subprocess_text_kwargs() -> dict:
     ``subprocess`` otherwise decodes captured output using the current Windows
     ANSI code page (often reported by Python as ``charmap``).  FFmpeg and
     FFprobe include the input path in diagnostics, so a Unicode file or user
-    path can make that implicit decode fail before the actual workflow starts.
+    path can make that implicit decode fail before the workflow starts.
     Our bundled tools emit UTF-8 diagnostics; replacement is intentional for
     diagnostic text so an unexpected third-party byte never aborts a job.
     """
@@ -145,3 +145,19 @@ def subprocess_text_kwargs() -> dict:
         "errors": "replace",
         **subprocess_hidden_kwargs(),
     }
+
+
+def ffmpeg_path(override: str = None) -> str:
+    if override:
+        return override
+    for candidate in [bin_path("ffmpeg", "ffmpeg.exe"), bin_path("ffmpeg.exe")]:
+        if os.path.isfile(candidate):
+            return candidate
+    return bin_path("ffmpeg", "ffmpeg.exe")
+
+
+def ffprobe_path() -> str:
+    for candidate in [bin_path("ffmpeg", "ffprobe.exe"), bin_path("ffprobe.exe")]:
+        if os.path.isfile(candidate):
+            return candidate
+    return bin_path("ffmpeg", "ffprobe.exe")

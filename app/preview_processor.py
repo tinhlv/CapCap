@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 
 from audio_output import audio_encoding_args
-from runtime_paths import bin_path, subprocess_text_kwargs
+from runtime_paths import bin_path, subprocess_text_kwargs, ffmpeg_path as _ffmpeg_path
 from video_filter_chain import build_video_filter_chain, normalize_video_filter_state, escape_quoted_filter_path
 
 
@@ -16,20 +16,6 @@ from h264_encoding import (
 
 CHUNKED_TIMEWARP_PARTS_THRESHOLD = 24
 CHUNKED_TIMEWARP_CHUNK_SIZE = 20
-
-
-def _ffmpeg_path():
-    return bin_path("ffmpeg", "ffmpeg.exe")
-
-
-def _subprocess_run_kwargs() -> dict:
-    kwargs = {}
-    if os.name == "nt":
-        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        startupinfo = subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        kwargs["startupinfo"] = startupinfo
-    return kwargs
 
 
 def _preferred_h264_encoder_args(ffmpeg_path: str, fast: bool = False, video_quality: str = "medium") -> list[str]:
@@ -104,25 +90,13 @@ def _build_canvas_vf(target_width=None, target_height=None, scale_mode: str = "f
     return ""
 
 
-def _normalize_video_filter_state(video_filter_state) -> dict:
-    return normalize_video_filter_state(video_filter_state)
-
-
-def _escape_ffmpeg_path(path: str) -> str:
-    return escape_quoted_filter_path(path)
-
-
-def _build_video_filter_vf(video_filter_state=None) -> str:
-    return build_video_filter_chain(video_filter_state)
-
-
 def _merge_video_filter_chain(*parts) -> str:
     return ",".join(str(part).strip() for part in parts if str(part or "").strip())
 
 
 def _canvas_and_color_vf(video_path, width, height, mode, fx, fy, state):
     canvas = _build_canvas_vf(width, height, mode, fx, fy, state, video_path)
-    color = _build_video_filter_vf(state)
+    color = build_video_filter_chain(state)
     # Layout backgrounds should not inherit source colour adjustments. This
     # matches native preview and the final export's source -> layout ordering.
     return _merge_video_filter_chain(color, canvas) if (state or {}).get('video_layout') else _merge_video_filter_chain(canvas, color)

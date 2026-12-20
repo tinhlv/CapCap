@@ -6,25 +6,13 @@ import subprocess
 import wave
 
 from core.models import AudioChunk
-from runtime_paths import bin_path
+from runtime_paths import bin_path, subprocess_text_kwargs
 
 
 class ChunkingService:
     def __init__(self, workspace_root: str):
         self.workspace_root = workspace_root
         self.ffmpeg_path = bin_path("ffmpeg", "ffmpeg.exe")
-
-    def _subprocess_run_kwargs(self) -> dict:
-        kwargs = {}
-        if os.name == "nt":
-            kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-            startupinfo = subprocess.STARTUPINFO()
-            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            kwargs["startupinfo"] = startupinfo
-        return kwargs
-
-    def _text_subprocess_run_kwargs(self) -> dict:
-        return {"text": True, "encoding": "utf-8", "errors": "replace", **self._subprocess_run_kwargs()}
 
     def probe_wav_duration(self, audio_path: str) -> float:
         with wave.open(audio_path, "rb") as wav_file:
@@ -61,7 +49,7 @@ class ChunkingService:
             "null",
             "-",
         ]
-        proc = subprocess.run(cmd, capture_output=True, **self._text_subprocess_run_kwargs())
+        proc = subprocess.run(cmd, capture_output=True, **subprocess_text_kwargs())
         stderr = proc.stderr or ""
 
         silence_start_pattern = re.compile(r"silence_start:\s*([0-9.]+)")

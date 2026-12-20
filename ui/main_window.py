@@ -130,8 +130,6 @@ try:
 except ImportError:
     from i18n import current_source_text, localize_widget_tree, set_current_source_text, t, qt_label
 
-# Import our backend modules
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'app'))
 from video_processor import get_video_dimensions
 from workflows.voice_workflow import predict_speed_ratios
 from audio_mixer import mix_voice_with_background

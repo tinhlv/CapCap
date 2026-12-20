@@ -25,7 +25,7 @@ from .transport import create_capcut_session, get_capcut_backend
 from .api import PENDING, SUCCEEDED, checked_json, check_task_failure, request_headers, request_query, task_status
 from .stt_common import normalize_language, query_common_stt
 
-from runtime_paths import bin_path, subprocess_hidden_kwargs
+from runtime_paths import bin_path, subprocess_hidden_kwargs, ffmpeg_path as _get_ffmpeg_path, ffprobe_path as _get_ffprobe_path
 try:
     from app.capcut.device import DeviceConfig, DEFAULT_DEVICE
     from app.capcut.signing import (
@@ -52,22 +52,6 @@ VOD_API_HOST = "vod.bytedanceapi.com"
 VOD_SPACE = "lv-mac-recognition"
 JIANYING_USER_AGENT = "Cronet/TTNetVersion:7a947855 2024-05-06 QuicVersion:4bf243e0 2023-04-17"
 REFERENCE_USER_AGENT = "Cronet/TTNetVersion:1d7cc3b1 2025-07-16 QuicVersion:52c2b40d 2025-04-03"
-
-
-def _get_ffmpeg_path() -> str:
-    path = bin_path("ffmpeg", "ffmpeg.exe")
-    if path and os.path.exists(path):
-        return path
-    import shutil
-    return shutil.which("ffmpeg") or "ffmpeg"
-
-
-def _get_ffprobe_path() -> str:
-    path = bin_path("ffmpeg", "ffprobe.exe")
-    if path and os.path.exists(path):
-        return path
-    import shutil
-    return shutil.which("ffprobe") or "ffprobe"
 
 
 def _probe_duration_seconds(media_path: str) -> float:

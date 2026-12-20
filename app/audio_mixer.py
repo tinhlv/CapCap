@@ -6,25 +6,7 @@ import wave
 import numpy as np
 import soundfile as sf
 
-from runtime_paths import bin_path, subprocess_hidden_kwargs, subprocess_text_kwargs
-
-
-def _ffmpeg_path():
-    return bin_path("ffmpeg", "ffmpeg.exe")
-
-
-def _ffprobe_path():
-    return bin_path("ffmpeg", "ffprobe.exe")
-
-
-def _subprocess_run_kwargs() -> dict:
-    kwargs = {}
-    if os.name == "nt":
-        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        startupinfo = subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        kwargs["startupinfo"] = startupinfo
-    return kwargs
+from runtime_paths import bin_path, subprocess_hidden_kwargs, subprocess_text_kwargs, ffmpeg_path as _ffmpeg_path, ffprobe_path as _ffprobe_path
 
 
 def _probe_wav_duration_seconds(wav_path: str) -> float:

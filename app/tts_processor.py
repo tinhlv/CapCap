@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Union
 
 from dotenv import load_dotenv
-from runtime_paths import app_path, bin_path, models_path, temp_path, subprocess_hidden_kwargs, subprocess_text_kwargs
+from runtime_paths import app_path, bin_path, models_path, temp_path, subprocess_hidden_kwargs, subprocess_text_kwargs, ffmpeg_path as _ffmpeg_path
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 ENV_PATH = os.path.join(os.path.dirname(BASE_DIR), ".env")
 if os.path.exists(ENV_PATH):
@@ -342,10 +342,6 @@ def _get_cached_piper_voice(*, model_path: str, config_path: str | None = None, 
         return _PIPER_VOICE_CACHE[cache_key]
 
 
-def _ffmpeg_path():
-    return bin_path("ffmpeg", "ffmpeg.exe")
-
-
 def _validate_generated_wav(wav_path: str) -> None:
     if not wav_path or not os.path.exists(wav_path):
         raise RuntimeError("Generated WAV file is missing.")
@@ -441,16 +437,6 @@ def validate_voice_language(voice, language, *, model_id=None):
     entry = next((entry for entry in voices if str(entry.get("id", "")) == voice), None)
     if entry and not voice_matches_language(entry, target):
         raise ValueError(f"Voice '{voice}' does not support '{target}'. Choose a matching voice, including speaker assignments.")
-
-
-def _subprocess_run_kwargs() -> dict:
-    kwargs = {}
-    if os.name == "nt":
-        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-        startupinfo = subprocess.STARTUPINFO()
-        startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-        kwargs["startupinfo"] = startupinfo
-    return kwargs
 
 
 def _sanitize_filename(name: str) -> str:
