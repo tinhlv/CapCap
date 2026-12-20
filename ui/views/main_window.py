@@ -31,15 +31,15 @@ def build_main_window_ui(gui):
     central_widget.setObjectName("centralWidget")
     gui.setCentralWidget(central_widget)
     root_layout = QVBoxLayout(central_widget)
-    root_layout.setContentsMargins(15, 15, 15, 15)
-    root_layout.setSpacing(15)
+    root_layout.setContentsMargins(0, 0, 0, 0)
+    root_layout.setSpacing(0)
     gui.root_layout = root_layout
 
     sidebar_widget = _build_left_panel(gui)
     root_layout.addWidget(_build_header_bar(gui))
 
     content_layout = QHBoxLayout()
-    content_layout.setSpacing(15)
+    content_layout.setSpacing(0)
     gui.content_layout = content_layout
     right_panel = build_preview_panel(gui)
 
@@ -63,11 +63,14 @@ def build_main_window_ui(gui):
 
 def _build_header_bar(gui):
     header = _TitleBar()
-    header.setObjectName("statusCard")
+    header.setObjectName("headerBar")
     header.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+    header.setStyleSheet(
+        "#headerBar { background-color: #0a0b14; border-bottom: 1px solid #141620; }"
+    )
     layout = QHBoxLayout(header)
-    layout.setContentsMargins(18, 14, 18, 14)
-    layout.setSpacing(12)
+    layout.setContentsMargins(12, 8, 12, 8)
+    layout.setSpacing(10)
     gui.header_bar = header
     gui.header_layout = layout
     from ui.controllers.supporter_controller import application_supporter_controller
@@ -91,7 +94,7 @@ def _build_header_bar(gui):
 
     brand_label = QLabel("CapCap")
     brand_label.setObjectName("heroTitle")
-    brand_label.setStyleSheet("color: #ffffff; font-size: 18px; font-weight: 800;")
+    brand_label.setStyleSheet("color: #c8d8e8; font-size: 14px; font-weight: 800;")
     layout.addWidget(brand_label)
     gui.header_brand_label = brand_label
 
@@ -99,14 +102,17 @@ def _build_header_bar(gui):
     gui.project_title_label.setObjectName("statusHeadline")
     layout.addWidget(gui.project_title_label, 1)
     layout.addWidget(gui.notification_bell)
-    gui.run_all_btn.setMinimumHeight(42)
+    gui.run_all_btn.setMinimumHeight(32)
+    gui.run_all_btn.setMaximumHeight(32)
     layout.addWidget(gui.run_all_btn)
     gui.export_btn.setObjectName("secondaryActionBtn")
-    gui.export_btn.setMinimumHeight(42)
+    gui.export_btn.setMinimumHeight(32)
+    gui.export_btn.setMaximumHeight(32)
     layout.addWidget(gui.export_btn)
     gui.preview_5s_btn.setObjectName("secondaryActionBtn")
-    gui.preview_5s_btn.setMinimumHeight(42)
-    gui.preview_5s_btn.setMinimumWidth(140)
+    gui.preview_5s_btn.setMinimumHeight(32)
+    gui.preview_5s_btn.setMaximumHeight(32)
+    gui.preview_5s_btn.setMinimumWidth(120)
     gui.preview_5s_btn.setToolTip("Render five seconds with final export subtitle styling")
     layout.addWidget(gui.preview_5s_btn)
 
@@ -123,8 +129,9 @@ def _build_header_bar(gui):
 
     gui.more_actions_btn = QPushButton("More")
     gui.more_actions_btn.setObjectName("secondaryActionBtn")
-    gui.more_actions_btn.setMinimumHeight(42)
-    gui.more_actions_btn.setMinimumWidth(180)
+    gui.more_actions_btn.setMinimumHeight(32)
+    gui.more_actions_btn.setMaximumHeight(32)
+    gui.more_actions_btn.setMinimumWidth(80)
     more_menu = QMenu(gui.more_actions_btn)
     more_menu.setObjectName("headerMoreMenu")
 
@@ -162,7 +169,7 @@ def _build_header_bar(gui):
     gui.more_actions_btn.setMenu(more_menu)
     layout.addWidget(gui.more_actions_btn)
     gui.help_btn = create_help_button(header, "editor.window", compact=False)
-    gui.help_btn.setFixedSize(42, 42)
+    gui.help_btn.setFixedSize(32, 32)
     layout.addWidget(gui.help_btn)
     bind_help(gui.run_all_btn, "editor.run_all")
     bind_help(gui.export_btn, "editor.export")
