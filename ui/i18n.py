@@ -4,6 +4,12 @@ import re
 import sys
 from typing import Any
 
+_RE_N_SPEAKERS = re.compile(r"(\d+) speakers")
+_RE_N_VOICES = re.compile(r"(\d+) voices")
+_RE_N_VOICES_AVAILABLE = re.compile(r"(\d+) voices? available")
+_RE_N_MUSIC_LAYERS = re.compile(r"(\d+) music layer\(s\)")
+_RE_TRANSLATING = re.compile(r"Translating subtitles:\s*(\d+)/(\d+)\s*(?:cues|segments)\s*\((\d+)%\)")
+
 # Ensure both 'i18n' and 'ui.i18n' resolve to the exact same module object in sys.modules
 # so module-level state (_current_language) never diverges between import styles.
 if "ui.i18n" not in sys.modules:
@@ -994,6 +1000,8 @@ VI_TRANSLATIONS: dict[str, str] = {
     "Workflow": "Quy trình",
     "Prepare": "Chuẩn bị",
     "Not started": "Chưa bắt đầu",
+    "In progress": "Đang xử lý",
+    "Exported": "Đã xuất",
     "Media": "Phương tiện",
     "Audio": "Âm thanh",
     "Style": "Kiểu subtitle",
@@ -2728,19 +2736,19 @@ def _translate_text(source: str, language: str) -> str:
         return translated
     if "\n" in source:
         return "\n".join(_translate_text(line, language) for line in source.split("\n"))
-    match = re.fullmatch(r"(\d+) speakers", source)
+    match = _RE_N_SPEAKERS.fullmatch(source)
     if match:
         return f"{match.group(1)} người nói"
-    match = re.fullmatch(r"(\d+) voices", source)
+    match = _RE_N_VOICES.fullmatch(source)
     if match:
         return f"{match.group(1)} giọng đọc"
-    match = re.fullmatch(r"(\d+) voices? available", source)
+    match = _RE_N_VOICES_AVAILABLE.fullmatch(source)
     if match:
         return f"Có {match.group(1)} giọng đọc"
-    match = re.fullmatch(r"(\d+) music layer\(s\)", source)
+    match = _RE_N_MUSIC_LAYERS.fullmatch(source)
     if match:
         return f"{match.group(1)} layer nhạc"
-    match = re.fullmatch(r"Translating subtitles:\s*(\d+)/(\d+)\s*(?:cues|segments)\s*\((\d+)%\)", source)
+    match = _RE_TRANSLATING.fullmatch(source)
     if match:
         return f"Đang dịch phụ đề: {match.group(1)}/{match.group(2)} câu ({match.group(3)}%)"
     return source

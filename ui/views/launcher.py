@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMenu,
     QComboBox,
     QProgressBar,
@@ -92,6 +93,21 @@ def _project_pipeline_progress(video_path: str) -> int:
     status, _color = _project_pipeline_status(video_path)
     return {"Export complete": 100, "TTS complete": 75, "Translate complete": 50,
             "Transcript complete": 25}.get(status, 0)
+
+
+def _project_languages(video_path: str) -> tuple:
+    """Return (source_language, target_language) from project settings, or empty strings."""
+    name = os.path.splitext(os.path.basename(video_path))[0] or "project"
+    slug = re.sub(r"[^a-zA-Z0-9]+", "_", name).strip("_").lower() or "project"
+    digest = hashlib.sha1(os.path.abspath(video_path).encode("utf-8")).hexdigest()[:8]
+    state_path = os.path.join(workspace_root(), "projects", f"{slug}_{digest}", "project.json")
+    try:
+        with open(os.path.normpath(state_path), "r", encoding="utf-8") as f:
+            state = json.load(f)
+        prep = (state.get("settings") or {}).get("processing_profile", {}).get("prepare", {})
+        return prep.get("source_language", ""), prep.get("target_language", "")
+    except Exception:
+        return "", ""
 
 
 def _extract_thumbnail(video_path: str, output_path: str) -> str:
@@ -327,8 +343,19 @@ class ProjectRow(QFrame):
             dur_str = "—"
         self.dur_label = QLabel(dur_str)
         self.dur_label.setStyleSheet("color: #4a6a8a; font-size: 11px; background: transparent; border: none;")
+        src_lang, tgt_lang = _project_languages(video_path)
+        if src_lang or tgt_lang:
+            lang_text = f"{src_lang} → {tgt_lang}" if (src_lang and tgt_lang) else (src_lang or tgt_lang)
+        else:
+            lang_text = ""
+        self.lang_label = QLabel(lang_text)
+        self.lang_label.setStyleSheet(
+            "color: #3fa85f; font-size: 10px; font-weight: 700; background: transparent; border: none;"
+        )
         info_col.addWidget(self.name_label)
         info_col.addWidget(self.dur_label)
+        if lang_text:
+            info_col.addWidget(self.lang_label)
         layout.addLayout(info_col, 2)
 
         status_col = QVBoxLayout()
@@ -1037,6 +1064,16 @@ class LauncherWindow(QDialog):
         self.section_label.setStyleSheet("font-size: 14px; font-weight: 700; color: #8ad7ff;")
         projects_header_row.addWidget(self.section_label)
         projects_header_row.addStretch()
+        self._search_bar = QLineEdit()
+        self._search_bar.setPlaceholderText(t("Search projects..."))
+        self._search_bar.setFixedSize(220, 32)
+        self._search_bar.setStyleSheet(
+            "QLineEdit { background: #0e1a2a; color: #c8dff5; border: 1px solid #1e3045;"
+            " border-radius: 8px; padding: 4px 10px; font-size: 11px; }"
+            "QLineEdit:focus { border-color: #3d6a99; background: #122030; }"
+        )
+        self._search_bar.textChanged.connect(self._on_search_changed)
+        projects_header_row.addWidget(self._search_bar)
         root.addLayout(projects_header_row)
 
         # Filter tabs (like Legion Studio)
@@ -1063,6 +1100,30 @@ class LauncherWindow(QDialog):
             self._filter_buttons[_key] = _btn
         filter_layout.addStretch()
         root.addWidget(self._filter_bar)
+
+        # Column headers (like Legion Studio table header)
+        self._col_header = QWidget()
+        col_h_layout = QHBoxLayout(self._col_header)
+        col_h_layout.setContentsMargins(12, 2, 12, 2)
+        col_h_layout.setSpacing(0)
+        _ch_style = "color: #2e4a65; font-size: 10px; font-weight: 700; letter-spacing: 0.5px; background: transparent; border: none;"
+        _thumb_ph = QLabel()
+        _thumb_ph.setFixedWidth(84 + 14)
+        col_h_layout.addWidget(_thumb_ph)
+        _name_col_lbl = QLabel("PROJECT / LANGUAGE")
+        _name_col_lbl.setStyleSheet(_ch_style)
+        col_h_layout.addWidget(_name_col_lbl, 2)
+        _prog_col_lbl = QLabel("PROGRESS / STATUS")
+        _prog_col_lbl.setStyleSheet(_ch_style)
+        col_h_layout.addWidget(_prog_col_lbl, 2)
+        _act_col_lbl = QLabel("ACTIONS")
+        _act_col_lbl.setStyleSheet(_ch_style)
+        _act_col_lbl.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        col_h_layout.addWidget(_act_col_lbl)
+        _act_ph = QLabel()
+        _act_ph.setFixedWidth(38 + 6)
+        col_h_layout.addWidget(_act_ph)
+        root.addWidget(self._col_header)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -1197,6 +1258,10 @@ class LauncherWindow(QDialog):
             self.section_label.setVisible(not performance)
             if hasattr(self, "_filter_bar"):
                 self._filter_bar.setVisible(not performance)
+            if hasattr(self, "_search_bar"):
+                self._search_bar.setVisible(not performance)
+            if hasattr(self, "_col_header"):
+                self._col_header.setVisible(not performance)
             self.scroll.setVisible(not performance)
             self.empty_label.setVisible(not performance and not _load_recent_projects())
             self.new_btn.setText(t("Add videos") if performance else t("+ New Project"))
@@ -1269,6 +1334,10 @@ class LauncherWindow(QDialog):
             self.section_label.hide()
         if hasattr(self, "_filter_bar"):
             self._filter_bar.hide()
+        if hasattr(self, "_search_bar"):
+            self._search_bar.hide()
+        if hasattr(self, "_col_header"):
+            self._col_header.hide()
         if hasattr(self, "empty_label"):
             self.empty_label.hide()
         for btn in (
@@ -1532,6 +1601,10 @@ class LauncherWindow(QDialog):
             btn.setChecked(k == key)
         self._load_recent()
 
+    def _on_search_changed(self, text: str):
+        self._search_text = text.strip().lower()
+        self._load_recent()
+
     def _load_recent(self):
         if getattr(self,"_cleaning_video_data",False):
             return
@@ -1558,6 +1631,10 @@ class LauncherWindow(QDialog):
             filtered = [p for p in existing if _project_pipeline_status(p["video_path"])[0] == "Ready"]
         else:
             filtered = existing
+
+        search = getattr(self, "_search_text", "").strip().lower()
+        if search:
+            filtered = [p for p in filtered if search in os.path.basename(p["video_path"]).lower()]
 
         if not filtered:
             self.empty_label.show()
