@@ -87,6 +87,13 @@ def _project_pipeline_status(video_path: str) -> tuple[str, str]:
     return "Ready", "#8394aa"
 
 
+def _project_pipeline_progress(video_path: str) -> int:
+    """Return pipeline progress 0-100 for a progress bar."""
+    status, _color = _project_pipeline_status(video_path)
+    return {"Export complete": 100, "TTS complete": 75, "Translate complete": 50,
+            "Transcript complete": 25}.get(status, 0)
+
+
 def _extract_thumbnail(video_path: str, output_path: str) -> str:
     if not os.path.exists(video_path):
         return ""
@@ -267,6 +274,180 @@ class ProjectCard(QFrame):
 
     def set_open_enabled(self, enabled):
         self._open_enabled = bool(enabled)
+        self.setCursor(Qt.PointingHandCursor if enabled else Qt.ArrowCursor)
+
+
+class ProjectRow(QFrame):
+    thumb_ready = Signal(object)
+    delete_requested = Signal(str)
+
+    def __init__(self, video_path: str, thumbnail_cache_dir: str, parent=None):
+        super().__init__(parent)
+        self.video_path = video_path
+        self._open_enabled = True
+        self._mode_open_allowed = True
+        self._orig_pixmap = None
+        self.thumb_ready.connect(self._on_thumb_ready)
+        self.setObjectName("projectRow")
+        self.setFixedHeight(76)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setStyleSheet(
+            "QFrame#projectRow { background-color: #0e1a2a; border: 1px solid #1c2f45; border-radius: 10px; }"
+            "QFrame#projectRow:hover { background-color: #122030; border-color: #2d4f72; }"
+        )
+
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(14)
+
+        self.thumb_label = QLabel()
+        self.thumb_label.setFixedSize(84, 56)
+        self.thumb_label.setAlignment(Qt.AlignCenter)
+        self.thumb_label.setStyleSheet(
+            "background-color: #0d1220; border-radius: 6px; color: #445566; font-size: 16px;"
+        )
+        self.thumb_label.setText("▶")
+        layout.addWidget(self.thumb_label)
+
+        info_col = QVBoxLayout()
+        info_col.setSpacing(3)
+        info_col.setContentsMargins(0, 0, 0, 0)
+        self.name_label = QLabel(os.path.basename(video_path))
+        self.name_label.setStyleSheet(
+            "color: #dce8f5; font-size: 12px; font-weight: 600; background: transparent; border: none;"
+        )
+        self.name_label.setMaximumWidth(300)
+        dur = _get_video_duration(video_path)
+        if dur >= 3600:
+            dur_str = f"{int(dur // 3600)}:{int((dur % 3600) // 60):02d}:{int(dur % 60):02d}"
+        elif dur > 0:
+            dur_str = f"{int(dur // 60)}:{int(dur % 60):02d}"
+        else:
+            dur_str = "—"
+        self.dur_label = QLabel(dur_str)
+        self.dur_label.setStyleSheet("color: #4a6a8a; font-size: 11px; background: transparent; border: none;")
+        info_col.addWidget(self.name_label)
+        info_col.addWidget(self.dur_label)
+        layout.addLayout(info_col, 2)
+
+        status_col = QVBoxLayout()
+        status_col.setSpacing(5)
+        status_col.setContentsMargins(0, 0, 0, 0)
+        stage_text, stage_color = _project_pipeline_status(video_path)
+        pct = _project_pipeline_progress(video_path)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setValue(pct)
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.setFixedHeight(5)
+        self.progress_bar.setStyleSheet(
+            "QProgressBar { background-color: #182a3c; border-radius: 2px; border: none; }"
+            "QProgressBar::chunk { background-color: #5dcf6e; border-radius: 2px; }"
+        )
+        self.stage_label = QLabel(t(stage_text))
+        self.stage_label.setAlignment(Qt.AlignCenter)
+        self.stage_label.setStyleSheet(
+            f"color: {stage_color}; font-size: 10px; font-weight: 700; background: transparent; border: none;"
+        )
+        status_col.addWidget(self.progress_bar)
+        status_col.addWidget(self.stage_label)
+        layout.addLayout(status_col, 2)
+
+        btn_layout = QHBoxLayout()
+        btn_layout.setSpacing(6)
+        btn_layout.setContentsMargins(0, 0, 0, 0)
+        self.editor_btn = QPushButton("Editor")
+        self.editor_btn.setFixedHeight(32)
+        self.editor_btn.setMinimumWidth(68)
+        self.editor_btn.setStyleSheet(
+            "QPushButton { background: #1a2f4a; color: #78b8ff; border: 1px solid #2d4f72;"
+            " border-radius: 7px; padding: 4px 10px; font-size: 11px; font-weight: 600; }"
+            "QPushButton:hover { background: #223d60; border-color: #4d82b5; }"
+            "QPushButton:disabled { color: #3a5572; background: #111e30; border-color: #1e3045; }"
+        )
+        self.editor_btn.clicked.connect(self._on_open_editor)
+        self.delete_btn = QPushButton("✕")
+        self.delete_btn.setFixedSize(32, 32)
+        self.delete_btn.setStyleSheet(
+            "QPushButton { color: #c47070; background: #1f1522; border: 1px solid #4a2a35;"
+            " border-radius: 7px; font-size: 12px; font-weight: 700; }"
+            "QPushButton:hover { background: #3a1a28; color: #f4a3a3; border-color: #7a3a4a; }"
+        )
+        self.delete_btn.clicked.connect(lambda: self.delete_requested.emit(self.video_path))
+        btn_layout.addWidget(self.editor_btn)
+        btn_layout.addWidget(self.delete_btn)
+        layout.addLayout(btn_layout)
+        self._load_thumb(thumbnail_cache_dir)
+
+    def _load_thumb(self, cache_dir):
+        thumb_path = os.path.join(cache_dir, _thumbnail_name(self.video_path))
+        if os.path.exists(thumb_path):
+            self._orig_pixmap = QPixmap(thumb_path)
+            self._update_thumb()
+        else:
+            self._start_async_thumb_extraction(thumb_path)
+
+    def _start_async_thumb_extraction(self, thumb_path: str):
+        video_path = self.video_path
+        if not video_path or not os.path.exists(video_path):
+            return
+        def _extract():
+            try:
+                import numpy as np
+                from app.media_decode import iter_video_thumbnails
+                for _pts, rgb in iter_video_thumbnails(video_path, [0.0], width=160):
+                    h, w, _ = rgb.shape
+                    rgb_contig = np.ascontiguousarray(rgb)
+                    qimg = QImage(rgb_contig.data, w, h, w * 3, QImage.Format_RGB888).copy()
+                    try:
+                        self.thumb_ready.emit(qimg)
+                    except (RuntimeError, AttributeError):
+                        pass
+                    return
+            except Exception:
+                pass
+            try:
+                res = _extract_thumbnail(video_path, thumb_path)
+                if res and os.path.exists(res):
+                    try:
+                        self.thumb_ready.emit(res)
+                    except (RuntimeError, AttributeError):
+                        pass
+            except Exception:
+                pass
+        threading.Thread(target=_extract, name="launcher-row-thumb", daemon=True).start()
+
+    def _on_thumb_ready(self, item):
+        if isinstance(item, QImage):
+            self._orig_pixmap = QPixmap.fromImage(item)
+        elif isinstance(item, str) and os.path.exists(item):
+            self._orig_pixmap = QPixmap(item)
+        self._update_thumb()
+
+    def _update_thumb(self):
+        if self._orig_pixmap is None or self._orig_pixmap.isNull():
+            return
+        self.thumb_label.setText("")
+        self.thumb_label.setPixmap(
+            self._orig_pixmap.scaled(84, 56, Qt.KeepAspectRatio, Qt.SmoothTransformation)
+        )
+
+    def _on_open_editor(self):
+        if not self._open_enabled or not self._mode_open_allowed:
+            return
+        self.window().selected_video = self.video_path
+        self.window().accept()
+
+    def mousePressEvent(self, event):
+        if not self.isEnabled() or not self._open_enabled or event.button() != Qt.LeftButton:
+            event.ignore()
+            return
+        self._on_open_editor()
+
+    def set_open_enabled(self, enabled: bool):
+        self._open_enabled = bool(enabled)
+        self.editor_btn.setEnabled(bool(enabled))
         self.setCursor(Qt.PointingHandCursor if enabled else Qt.ArrowCursor)
 
 
@@ -553,6 +734,14 @@ class LauncherWindow(QDialog):
                 border: 1px solid #1e3045;
                 border-radius: 8px;
             }
+            QScrollBar:vertical {
+                background: #0d1724; border: none; width: 6px; border-radius: 3px;
+            }
+            QScrollBar::handle:vertical {
+                background: #2a4060; border-radius: 3px; min-height: 24px;
+            }
+            QScrollBar::handle:vertical:hover { background: #3a5a80; }
+            QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
         """)
         try:
             from utils.display_utils import apply_windows_dark_title_bar
@@ -842,22 +1031,53 @@ class LauncherWindow(QDialog):
         header.addLayout(action_rows)
         root.addLayout(header)
 
+        projects_header_row = QHBoxLayout()
+        projects_header_row.setContentsMargins(0, 0, 0, 0)
         self.section_label = QLabel("Recent Projects")
         self.section_label.setStyleSheet("font-size: 14px; font-weight: 700; color: #8ad7ff;")
-        root.addWidget(self.section_label)
+        projects_header_row.addWidget(self.section_label)
+        projects_header_row.addStretch()
+        root.addLayout(projects_header_row)
+
+        # Filter tabs (like Legion Studio)
+        self._active_filter = "all"
+        self._filter_bar = QWidget()
+        filter_layout = QHBoxLayout(self._filter_bar)
+        filter_layout.setContentsMargins(0, 0, 0, 4)
+        filter_layout.setSpacing(6)
+        self._filter_buttons = {}
+        _FILTER_STYLE = (
+            "QPushButton { color: #6a8aaa; background: transparent; border: 1px solid #1e3045;"
+            " border-radius: 7px; padding: 4px 14px; font-size: 11px; font-weight: 600; }"
+            "QPushButton:checked { color: #78b8ff; background: #162638; border-color: #3d6a99; }"
+            "QPushButton:hover:!checked { color: #9abcd6; background: #111d2c; }"
+        )
+        for _key, _lbl in (("all", "All"), ("ready", "Not started"),
+                           ("in_progress", "In progress"), ("done", "Exported")):
+            _btn = QPushButton(t(_lbl))
+            _btn.setCheckable(True)
+            _btn.setChecked(_key == "all")
+            _btn.setStyleSheet(_FILTER_STYLE)
+            _btn.clicked.connect(lambda _c=False, k=_key: self._on_filter_changed(k))
+            filter_layout.addWidget(_btn)
+            self._filter_buttons[_key] = _btn
+        filter_layout.addStretch()
+        root.addWidget(self._filter_bar)
 
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll.setFrameShape(QFrame.NoFrame)
         self.scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
 
-        self.grid_widget = QWidget()
-        self.grid = QGridLayout(self.grid_widget)
-        self.grid.setContentsMargins(0, 0, 0, 0)
-        self.grid.setSpacing(12)
-        self.grid.setAlignment(Qt.AlignTop | Qt.AlignLeft)
+        self.list_widget = QWidget()
+        self.list_layout = QVBoxLayout(self.list_widget)
+        self.list_layout.setContentsMargins(0, 0, 0, 0)
+        self.list_layout.setSpacing(4)
+        self.list_layout.setAlignment(Qt.AlignTop)
+        # Keep these aliases so older code that refs grid_widget still compiles
+        self.grid_widget = self.list_widget
 
-        self.scroll.setWidget(self.grid_widget)
+        self.scroll.setWidget(self.list_widget)
         root.addWidget(self.scroll, 1)
 
         self.empty_label = QLabel("No recent projects. Click \"+ New Project\" to start.")
@@ -975,6 +1195,8 @@ class LauncherWindow(QDialog):
             performance = mode=="performance"
             self._queue_panel.setVisible(performance)
             self.section_label.setVisible(not performance)
+            if hasattr(self, "_filter_bar"):
+                self._filter_bar.setVisible(not performance)
             self.scroll.setVisible(not performance)
             self.empty_label.setVisible(not performance and not _load_recent_projects())
             self.new_btn.setText(t("Add videos") if performance else t("+ New Project"))
@@ -1024,6 +1246,13 @@ class LauncherWindow(QDialog):
             self.notification_bell.render(self._supporter_controller.status)
         self.section_label.setText(t("Recent Projects"))
         self.empty_label.setText(t('No recent projects. Click "+ New Project" to start.'))
+        # Retranslate filter tab buttons
+        if hasattr(self, "_filter_buttons"):
+            for key, lbl in (("all", "All"), ("ready", "Not started"),
+                              ("in_progress", "In progress"), ("done", "Exported")):
+                btn = self._filter_buttons.get(key)
+                if btn is not None:
+                    btn.setText(t(lbl))
         self.loading_title.setText(t("Opening Project..."))
         self.loading_status_label.setText(t("Preparing workspace..."))
         self._load_recent()
@@ -1038,6 +1267,8 @@ class LauncherWindow(QDialog):
             self.scroll.hide()
         if hasattr(self, "section_label"):
             self.section_label.hide()
+        if hasattr(self, "_filter_bar"):
+            self._filter_bar.hide()
         if hasattr(self, "empty_label"):
             self.empty_label.hide()
         for btn in (
@@ -1285,15 +1516,21 @@ class LauncherWindow(QDialog):
             self._missing_label.show()
             self.new_btn.setToolTip(text)
         try:
-            for i in range(self.grid.count()):
-                item = self.grid.itemAt(i)
+            for i in range(self.list_layout.count()):
+                item = self.list_layout.itemAt(i)
                 if item is None:
                     continue
                 widget = item.widget()
-                if isinstance(widget, ProjectCard):
+                if isinstance(widget, ProjectRow):
                     widget.set_open_enabled(is_ok and widget._mode_open_allowed)
         except Exception:
             pass
+
+    def _on_filter_changed(self, key: str):
+        self._active_filter = key
+        for k, btn in self._filter_buttons.items():
+            btn.setChecked(k == key)
+        self._load_recent()
 
     def _load_recent(self):
         if getattr(self,"_cleaning_video_data",False):
@@ -1310,27 +1547,36 @@ class LauncherWindow(QDialog):
         if existing != projects:
             _save_recent_projects(None, existing)
 
-        if not existing:
+        # Apply filter
+        active = getattr(self, "_active_filter", "all")
+        if active == "done":
+            filtered = [p for p in existing if _project_pipeline_status(p["video_path"])[0] == "Export complete"]
+        elif active == "in_progress":
+            in_prog = {"Transcript complete", "Translate complete", "TTS complete"}
+            filtered = [p for p in existing if _project_pipeline_status(p["video_path"])[0] in in_prog]
+        elif active == "ready":
+            filtered = [p for p in existing if _project_pipeline_status(p["video_path"])[0] == "Ready"]
+        else:
+            filtered = existing
+
+        if not filtered:
             self.empty_label.show()
             return
         self.empty_label.hide()
 
-        columns = min(3, max(1, (self.grid_widget.width() - 24) // 242))
-        for i, proj in enumerate(existing):
-            card = ProjectCard(proj["video_path"], self._thumbnail_dir, self)
-            card.delete_requested.connect(self._on_delete_project)
+        for proj in filtered:
+            row_widget = ProjectRow(proj["video_path"], self._thumbnail_dir, self)
+            row_widget.delete_requested.connect(self._on_delete_project)
             from services.project_work_mode import project_work_mode
-            if project_work_mode(workspace_root(),proj["video_path"])=="performance":
-                card._mode_open_allowed = False
-                card.set_open_enabled(False)
-                card.setToolTip(t("This video belongs to Performance. Use Open in Quality in the queue to move it to Quality."))
-            row, col = divmod(i, max(1, columns))
-            self.grid.addWidget(card, row, col)
-            self.grid.setColumnStretch(col, 1)
+            if project_work_mode(workspace_root(), proj["video_path"]) == "performance":
+                row_widget._mode_open_allowed = False
+                row_widget.set_open_enabled(False)
+                row_widget.setToolTip(t("This video belongs to Performance. Use Open in Quality in the queue to move it to Quality."))
+            self.list_layout.addWidget(row_widget)
 
     def _clear_project_cards(self):
-        while self.grid.count():
-            item = self.grid.takeAt(0)
+        while self.list_layout.count():
+            item = self.list_layout.takeAt(0)
             widget = item.widget() if item is not None else None
             if widget is not None:
                 widget.hide()
@@ -1422,8 +1668,8 @@ class LauncherWindow(QDialog):
                     raise RuntimeError(t("Wait for the current video or stop the queue before closing."))
             # Do not rebuild thumbnail cards during processEvents/retry while
             # their caches are being removed.
-            for index in reversed(range(self.grid.count())):
-                item = self.grid.takeAt(index)
+            for index in reversed(range(self.list_layout.count())):
+                item = self.list_layout.takeAt(index)
                 widget = item.widget() if item is not None else None
                 if widget is not None:
                     widget.hide()

@@ -403,4 +403,52 @@ EDITOR_STYLESHEET = """
                 background: #111927;
                 color: #8ad7ff;
             }
+            QSlider::groove:horizontal {
+                border: none;
+                height: 5px;
+                background: #182a3c;
+                border-radius: 2px;
+            }
+            QSlider::handle:horizontal {
+                background: #5dcf6e;
+                border: 2px solid #3aad50;
+                width: 14px;
+                height: 14px;
+                margin: -5px 0;
+                border-radius: 7px;
+            }
+            QSlider::handle:horizontal:hover {
+                background: #72e085;
+                border-color: #50c462;
+            }
+            QSlider::sub-page:horizontal {
+                background: #5dcf6e;
+                border-radius: 2px;
+            }
+            QSlider::add-page:horizontal {
+                background: #182a3c;
+                border-radius: 2px;
+            }
+            QSlider::groove:vertical {
+                border: none;
+                width: 5px;
+                background: #182a3c;
+                border-radius: 2px;
+            }
+            QSlider::handle:vertical {
+                background: #5dcf6e;
+                border: 2px solid #3aad50;
+                width: 14px;
+                height: 14px;
+                margin: 0 -5px;
+                border-radius: 7px;
+            }
+            QSlider::sub-page:vertical {
+                background: #5dcf6e;
+                border-radius: 2px;
+            }
+            QSlider::add-page:vertical {
+                background: #182a3c;
+                border-radius: 2px;
+            }
         """
